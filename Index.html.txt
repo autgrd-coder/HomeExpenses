@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Income & Expense Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; }
+    h1 { color: #2d6a4f; }
+    input, select, button { margin: 5px; padding: 8px; }
+    ul { list-style: none; padding: 0; }
+    li { margin: 8px 0; padding: 6px; border: 1px solid #ddd; border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>💰 Income & Expense Tracker</h1>
+  <h2>Current Balance: $<span id="currentBalance">0</span></h2>
+  <h3>Projected Balance: $<span id="projectedBalance">0</span></h3>
+
+  <div>
+    <input id="desc" placeholder="Description">
+    <input id="date" type="date">
+    <input id="amount" type="number" placeholder="Amount">
+    <select id="type">
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+    <button onclick="addTransaction()">➕ Add</button>
+  </div>
+
+  <h3>Transactions</h3>
+  <ul id="transactions"></ul>
+
+  <h3>📅 Forecast Timeline</h3>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th><th>Status</th><th>Balance</th></tr>
+    </thead>
+    <tbody id="forecast"></tbody>
+  </table>
+
+  <script>
+    let transactions = JSON.parse(localStorage.getItem("transactions") || "[]");
+
+    function save() {
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+      render();
+    }
+
+    function addTransaction() {
+      const desc = document.getElementById("desc").value;
+      const date = document.getElementById("date").value;
+      const amt = document.getElementById("amount").value;
+      const type = document.getElementById("type").value;
+      if (!desc || !date || !amt) return;
+
+      transactions.push({ id: Date.now(), type, description: desc, projected_date: date, projected_amount: amt, status: "projected" });
+      save();
+    }
+
+    function markCompleted(id) {
+      const tx = transactions.find(t => t.id === id);
+      const amt = prompt("Enter actual amount:", tx.projected_amount);
+      if (amt !== null) {
+        tx.actual_amount = amt;
+        tx.status = "completed";
+        save();
+      }
+    }
+
+    function del(id) {
+      transactions = transactions.filter(t => t.id !== id);
+      save();
+    }
+
+    function render() {
+      let currentBalance = 0;
+      let projectedBalance = 0;
+
+      // balances
+      transactions.forEach(tx => {
+        const amt = Number(tx.actual_amount || tx.projected_amount);
+        if (tx.status === "completed") {
+          currentBalance += tx.type === "income" ? amt : -amt;
+        }
+        projectedBalance += tx.type === "income" ? amt : -amt;
+      });
+
+      document.getElementById("currentBalance").innerText = currentBalance.toFixed(2);
+      document.getElementById("projectedBalance").innerText = projectedBalance.toFixed(2);
+
+      // transactions list
+      const ul = document.getElementById("transactions");
+      ul.innerHTML = "";
+      transactions.forEach(tx => {
+        const li = document.createElement("li");
+        li.innerHTML = `<b>${tx.description}</b> — ${tx.type} — $${tx.projected_amount} on ${tx.projected_date} (${tx.status})
+          ${tx.status === "projected" ? `<button onclick="markCompleted(${tx.id})">✅ Complete</button>` : ""}
+          <button onclick="del(${tx.id})">❌ Delete</button>`;
+        ul.appendChild(li);
+      });
+
+      // forecast
+      const tbody = document.getElementById("forecast");
+      tbody.innerHTML = "";
+      let balance = 0;
+      [...transactions].sort((a,b) => new Date(a.projected_date)-new Date(b.projected_date))
+        .forEach(tx => {
+          const amt = Number(tx.actual_amount || tx.projected_amount);
+          balance += tx.type === "income" ? amt : -amt;
+          tbody.innerHTML += `<tr>
+            <td>${tx.projected_date}</td>
+            <td>${tx.description}</td>
+            <td>${tx.type}</td>
+            <td>$${amt}</td>
+            <td>${tx.status}</td>
+            <td>$${balance.toFixed(2)}</td>
+          </tr>`;
+        });
+    }
+
+    render();
+  </script>
+</body>
+</html>
